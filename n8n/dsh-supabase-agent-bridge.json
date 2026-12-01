@@ -1,0 +1,257 @@
+{
+ "name": "DSH — Supabase Agent Bridge",
+ "nodes": [
+  {
+   "id": "ca218df5-1300-4e79-8732-8277d9cb0e9b",
+   "name": "Каждые 15 секунд",
+   "type": "n8n-nodes-base.scheduleTrigger",
+   "typeVersion": 1.2,
+   "position": [
+    0,
+    96
+   ],
+   "parameters": {
+    "rule": {
+     "interval": [
+      {
+       "field": "seconds",
+       "secondsInterval": 15
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "c3dfa5e5-ee3b-4349-8ec8-67a89a280e2d",
+   "name": "Heartbeat + reap",
+   "type": "n8n-nodes-base.postgres",
+   "typeVersion": 2.5,
+   "position": [
+    224,
+    96
+   ],
+   "parameters": {
+    "resource": "database",
+    "operation": "executeQuery",
+    "query": "select agent_bridge.heartbeat('dsh') as hb, agent_bridge.reap_stale('dsh', 900) as reaped",
+    "options": {}
+   }
+  },
+  {
+   "id": "2ebe00b8-d1ef-473f-ba12-cc373b2b86be",
+   "name": "Захватить задание",
+   "type": "n8n-nodes-base.postgres",
+   "typeVersion": 2.5,
+   "position": [
+    448,
+    96
+   ],
+   "parameters": {
+    "resource": "database",
+    "operation": "executeQuery",
+    "query": "select * from agent_bridge.claim_task('dsh')",
+    "options": {}
+   }
+  },
+  {
+   "id": "a2459af6-1ccc-4031-ac16-e0afdbaffcc2",
+   "name": "Собрать запрос",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    672,
+    96
+   ],
+   "parameters": {
+    "mode": "runOnceForAllItems",
+    "jsCode": "\nconst t = $input.first().json\n\nconst ctx = ['проект: ' + t.project_key]\nif (t.project_dir) ctx.push('каталог: ' + t.project_dir)\n\nconst parts = [String(t.prompt || ''), '', '[' + ctx.join(', ') + ']']\n\nconst input = t.input_data\nif (input && typeof input === 'object' && Object.keys(input).length > 0) {\n  parts.push('', 'ВХОДНЫЕ ДАННЫЕ (JSON):', '```json', JSON.stringify(input, null, 2), '```')\n}\n\nconst timeoutSec = Number(t.timeout_sec || 900)\n\nreturn [{\n  json: {\n    taskId: t.id,\n    prompt: parts.join('\\n'),\n    threadId: t.thread_id,\n    reset: t.session_mode === 'new',\n    timeoutMs: Math.min(1200000, Math.max(60000, timeoutSec * 1000)),\n    startedAt: Date.now(),\n  },\n}]\n"
+   }
+  },
+  {
+   "id": "ad26cfdd-ebd2-4767-8333-ad780888d245",
+   "name": "DSH Bridge",
+   "type": "n8n-nodes-base.httpRequest",
+   "typeVersion": 4.2,
+   "position": [
+    896,
+    96
+   ],
+   "parameters": {
+    "method": "POST",
+    "url": "https://dsh.6863083.ru/hooks/sheet",
+    "authentication": "none",
+    "sendHeaders": true,
+    "headerParameters": {
+     "parameters": [
+      {
+       "name": "authorization",
+       "value": "Bearer CHANGE_ME_BRIDGE_TOKEN"
+      }
+     ]
+    },
+    "sendBody": true,
+    "specifyBody": "json",
+    "jsonBody": "={{ JSON.stringify({ threadId: $json.threadId, task: $json.prompt, reset: $json.reset }) }}",
+    "options": {
+     "timeout": "={{ $json.timeoutMs }}"
+    }
+   },
+   "onError": "continueErrorOutput"
+  },
+  {
+   "id": "cc9af8f1-48df-49fb-b27d-2baeb4b6e78a",
+   "name": "Собрать результат",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    1120,
+    0
+   ],
+   "parameters": {
+    "mode": "runOnceForAllItems",
+    "jsCode": "\nconst r = $input.first().json\nconst req = $('Собрать запрос').first().json\n\nconst ok = r.ok === true\nlet status = 'completed'\nif (!ok) status = r.killed ? 'timed_out' : 'failed'\n\nconst error = ok ? null : [\n  r.error ? 'error: ' + r.error : null,\n  r.reason ? 'reason: ' + JSON.stringify(r.reason) : null,\n  r.stderr ? 'stderr: ' + String(r.stderr).slice(0, 800) : null,\n].filter(Boolean).join(' | ')\n\nconst payload = {\n  task_id: req.taskId,\n  status: status,\n  success: ok,\n  final_result: ok ? String(r.text || '') : null,\n  session_id: r.sessionId || null,\n  exit_code: typeof r.code === 'number' ? r.code : null,\n  duration_ms: typeof r.ms === 'number' ? r.ms : Date.now() - req.startedAt,\n  error_message: error,\n  metadata: { killed: !!r.killed, reason: r.reason || null, bridge_ms: r.ms || null },\n}\n\nreturn [{ json: { b64: Buffer.from(JSON.stringify(payload)).toString('base64') } }]\n"
+   }
+  },
+  {
+   "id": "cb5bdcbd-1af2-46fb-8d7e-21b155571438",
+   "name": "Записать результат",
+   "type": "n8n-nodes-base.postgres",
+   "typeVersion": 2.5,
+   "position": [
+    1344,
+    0
+   ],
+   "parameters": {
+    "resource": "database",
+    "operation": "executeQuery",
+    "query": "select agent_bridge.finish_task_json(convert_from(decode($1, 'base64'), 'UTF8')::jsonb) as res",
+    "options": {
+     "queryReplacement": "={{ $json.b64 }}"
+    }
+   }
+  },
+  {
+   "id": "1307c5be-f0da-45ea-b6fb-a79693111b8f",
+   "name": "Собрать ошибку",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    1120,
+    192
+   ],
+   "parameters": {
+    "mode": "runOnceForAllItems",
+    "jsCode": "\nconst item = $input.first()\nconst req = $('Собрать запрос').first().json\nconst err = item.error || {}\nconst message = err.message || err.description || 'неизвестная ошибка HTTP'\n\nconst payload = {\n  task_id: req.taskId,\n  status: 'needs_review',\n  success: false,\n  final_result: null,\n  session_id: null,\n  exit_code: null,\n  duration_ms: Date.now() - req.startedAt,\n  error_message:\n    'СЕТЕВАЯ ОШИБКА при обращении к DSH Bridge: ' + String(message).slice(0, 500) +\n    '. Состояние прогона неизвестно; автоматический повтор запрещён.',\n  metadata: { network_error: true },\n}\n\nreturn [{ json: { b64: Buffer.from(JSON.stringify(payload)).toString('base64') } }]\n"
+   }
+  },
+  {
+   "id": "67e8fb38-cef9-42c7-9074-89fc03fdf011",
+   "name": "Записать needs_review",
+   "type": "n8n-nodes-base.postgres",
+   "typeVersion": 2.5,
+   "position": [
+    1344,
+    192
+   ],
+   "parameters": {
+    "resource": "database",
+    "operation": "executeQuery",
+    "query": "select agent_bridge.finish_task_json(convert_from(decode($1, 'base64'), 'UTF8')::jsonb) as res",
+    "options": {
+     "queryReplacement": "={{ $json.b64 }}"
+    }
+   }
+  }
+ ],
+ "connections": {
+  "Каждые 15 секунд": {
+   "main": [
+    [
+     {
+      "node": "Heartbeat + reap",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Heartbeat + reap": {
+   "main": [
+    [
+     {
+      "node": "Захватить задание",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Захватить задание": {
+   "main": [
+    [
+     {
+      "node": "Собрать запрос",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Собрать запрос": {
+   "main": [
+    [
+     {
+      "node": "DSH Bridge",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "DSH Bridge": {
+   "main": [
+    [
+     {
+      "node": "Собрать результат",
+      "type": "main",
+      "index": 0
+     }
+    ],
+    [
+     {
+      "node": "Собрать ошибку",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Собрать результат": {
+   "main": [
+    [
+     {
+      "node": "Записать результат",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Собрать ошибку": {
+   "main": [
+    [
+     {
+      "node": "Записать needs_review",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  }
+ },
+ "settings": {
+  "executionOrder": "v1",
+  "availableInMCP": true
+ },
+ "active": false
+}
