@@ -130,7 +130,8 @@ n8n раз в минуту читает `A2:F2` и запускает задан
 ### C.8. Проверка, что система жива
 
 ```sh
-curl -s https://dsh.6863083.ru/healthz           # {"ok":true,"pending":0}
+curl -s http://127.0.0.1:8787/healthz            # {"ok":true,"pending":0}  (на сервере)
+# публичный https://dsh.6863083.ru/healthz закрыт Basic Auth Caddy (401); открыт только /hooks/*
 ```
 
 ---

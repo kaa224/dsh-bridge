@@ -12,7 +12,9 @@ Google Apps Script, cron, другого агента или обычного `c
 `DSH_HOME`, под политикой `workspace-write` и с `--approval-policy never`.
 
 - Публичный адрес: `https://dsh.6863083.ru/hooks/sheet`
-- Проверка живости: `GET https://dsh.6863083.ru/healthz` — без авторизации
+- Проверка живости: `GET http://127.0.0.1:8787/healthz` на сервере — без авторизации.
+  Публичный `https://dsh.6863083.ru/healthz` закрыт Basic Auth Caddy (401), открыт только
+  `/hooks/*` — он аутентифицируется Bearer-токеном внутри моста.
 - Авторизация: `Authorization: Bearer <BRIDGE_TOKEN>`
 
 ## Быстрый старт
