@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="light">
+  <meta name="robots" content="noindex, nofollow">
+  <title>DSH Bridge Monitor</title>
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">К содержимому</a>
+
+  <header class="topbar">
+    <div class="titleblock">
+      <h1>DSH Bridge Monitor</h1>
+      <p class="subtitle">Supabase <code>agent_bridge</code> · DSH headless · только чтение</p>
+    </div>
+    <div class="statusline">
+      <span id="conn-pill" class="pill pill-unknown" role="status" aria-live="polite">подключение…</span>
+      <span id="last-update" class="muted small">—</span>
+    </div>
+  </header>
+
+  <div id="demo-banner" class="banner banner-demo" hidden></div>
+  <div id="error-banner" class="banner banner-error" role="alert" hidden></div>
+  <noscript><div class="banner banner-error">Для работы монитора нужен JavaScript. Данные доступны через <code>/api/status</code> с авторизацией.</div></noscript>
+
+  <main id="main">
+    <section class="card" id="agent-card" aria-labelledby="agent-title">
+      <div class="card-head">
+        <h2 id="agent-title">Агент</h2>
+        <span id="agent-note" class="muted small"></span>
+      </div>
+      <div id="agent-grid" class="grid"><p class="muted">Загрузка…</p></div>
+    </section>
+
+    <section class="card" id="current-card" aria-labelledby="current-title">
+      <div class="card-head">
+        <h2 id="current-title">Текущее задание</h2>
+        <button id="current-details" class="link-button" type="button" hidden>Детали задания</button>
+      </div>
+      <div id="current-body"><p class="muted">Загрузка…</p></div>
+    </section>
+
+    <section class="card" id="queue-card" aria-labelledby="queue-title">
+      <div class="card-head">
+        <h2 id="queue-title">Очередь</h2>
+        <span id="queue-count" class="muted small">—</span>
+      </div>
+      <div id="queue-body" class="table-wrap"><p class="muted">Загрузка…</p></div>
+    </section>
+
+    <section class="card" id="events-card" aria-labelledby="events-title">
+      <div class="card-head">
+        <h2 id="events-title">Журнал событий</h2>
+        <span id="events-source" class="muted small"></span>
+      </div>
+      <div id="events-body"><p class="muted">Загрузка…</p></div>
+    </section>
+
+    <section class="card" id="history-card" aria-labelledby="history-title">
+      <div class="card-head">
+        <h2 id="history-title">История заданий</h2>
+        <span id="history-total" class="muted small"></span>
+      </div>
+      <form id="filters" class="filters" autocomplete="off">
+        <label class="field">
+          <span>Статус</span>
+          <select id="filter-status" name="status">
+            <option value="all">все</option>
+            <option value="queued">в очереди</option>
+            <option value="running">выполняется</option>
+            <option value="completed">завершено</option>
+            <option value="failed">ошибка</option>
+            <option value="timed_out">таймаут</option>
+            <option value="cancelled">отменено</option>
+            <option value="needs_review">нужен разбор</option>
+          </select>
+        </label>
+        <label class="field">
+          <span>Проект</span>
+          <select id="filter-project" name="project"><option value="">все</option></select>
+        </label>
+        <label class="field field-grow">
+          <span>Поиск</span>
+          <input id="filter-q" name="q" type="search" maxlength="200" placeholder="prompt, проект или UUID" inputmode="search">
+        </label>
+        <button id="filter-reset" class="button" type="button">Сбросить</button>
+      </form>
+      <div id="history-body" class="table-wrap"><p class="muted">Загрузка…</p></div>
+      <div class="pager">
+        <button id="page-prev" class="button" type="button">← Новее</button>
+        <span id="page-info" class="muted small"></span>
+        <button id="page-next" class="button" type="button">Старее →</button>
+      </div>
+    </section>
+
+    <section class="card detail-card" id="detail-card" aria-labelledby="detail-title" hidden>
+      <div class="card-head">
+        <h2 id="detail-title">Детали задания</h2>
+        <button id="detail-close" class="button" type="button">Закрыть</button>
+      </div>
+      <div id="detail-body"></div>
+    </section>
+
+    <section class="card notes-card" aria-labelledby="limits-title">
+      <div class="card-head"><h2 id="limits-title">Ограничения</h2></div>
+      <ul id="limits-list" class="plain-list"><li class="muted">Загрузка…</li></ul>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <span class="muted small">Read-only. Запуск, отмена, повтор и изменение статусов недоступны.</span>
+    <span id="build-info" class="muted small"></span>
+  </footer>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>

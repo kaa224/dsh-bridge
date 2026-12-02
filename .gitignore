@@ -3,3 +3,6 @@ bridge.env
 sessions.json
 *.log
 .DS_Store
+
+# зависимости не коммитим
+node_modules/

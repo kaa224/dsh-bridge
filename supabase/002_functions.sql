@@ -85,17 +85,30 @@ begin
 end $fn$;
 
 -- ─── Зависшие задания: в needs_review, без автоповтора ──────────────────────
-create or replace function agent_bridge.reap_stale(p_agent_id text, p_grace_sec integer default 600)
+create or replace function agent_bridge.reap_stale(
+  p_agent_id text,
+  p_grace_sec integer default 600,
+  p_agent_fresh_sec integer default 90
+)
 returns integer language plpgsql as $fn$
 declare
   v_id uuid;
   v_count int := 0;
 begin
+  -- p_grace_sec — это порог устаревания heartbeat, НЕ лимит длительности.
+  -- Живой агент, который продолжает heartbeat, не должен reap'иться даже
+  -- если задание идёт часами. Reap только когда молчат и задача, и агент.
   for v_id in
-    select id from agent_bridge.tasks
-     where agent_id = p_agent_id
-       and status = 'running'
-       and coalesce(heartbeat_at, started_at) < now() - make_interval(secs => p_grace_sec)
+    select t.id from agent_bridge.tasks t
+     where t.agent_id = p_agent_id
+       and t.status = 'running'
+       and coalesce(t.heartbeat_at, t.started_at) < now() - make_interval(secs => p_grace_sec)
+       and not exists (
+         select 1 from agent_bridge.agents a
+          where a.agent_id = t.agent_id
+            and a.last_heartbeat_at is not null
+            and a.last_heartbeat_at > now() - make_interval(secs => p_agent_fresh_sec)
+       )
      for update skip locked
   loop
     update agent_bridge.tasks

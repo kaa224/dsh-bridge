@@ -31,7 +31,7 @@ create table if not exists agent_bridge.tasks (
   thread_id       text not null,
   session_mode    text not null default 'new',         -- new | resume
   resume_session_id text,
-  timeout_sec     integer not null default 900,
+  timeout_sec     integer default null,                 -- null/0 = без лимита длительности
   idempotency_key text,
   attempt_count   integer not null default 0,
   created_at      timestamptz not null default now(),

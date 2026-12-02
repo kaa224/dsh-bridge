@@ -8,6 +8,7 @@ import { createServer } from 'node:http'
 import { spawn } from 'node:child_process'
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs'
 import { dirname, join } from 'node:path'
+import { DEFAULT_KILL_GRACE_MS, DEFAULT_TIMEOUT_MS, createTimeoutGuard, parseTimeoutMs } from './timeout.mjs'
 
 const NODE = process.env.NODE_BIN || '/opt/node24/bin/node'
 const CLI = process.env.DSH_CLI || '/opt/dsh-0.2.2/node_modules/@deepseek-ai/dsh/lib/bin.js'
@@ -15,7 +16,9 @@ const TOKEN = process.env.BRIDGE_TOKEN || ''
 const WORKDIR = process.env.AGENT_WORKDIR || '/var/lib/sheet-agent/work'
 const DSH_HOME = process.env.DSH_HOME || '/var/lib/sheet-agent/home'
 const PORT = Number(process.env.PORT || 8787)
-const TIMEOUT_MS = Number(process.env.TIMEOUT_MS || 15 * 60 * 1000)
+// 0 = без лимита длительности. Ограничение задаётся только явно.
+const TIMEOUT_MS = parseTimeoutMs(process.env.TIMEOUT_MS, DEFAULT_TIMEOUT_MS)
+const KILL_GRACE_MS = parseTimeoutMs(process.env.KILL_GRACE_MS, DEFAULT_KILL_GRACE_MS)
 const MAX_PROMPT = 64 * 1024
 const STATE_FILE = join(dirname(new URL(import.meta.url).pathname), 'sessions.json')
 
@@ -48,14 +51,18 @@ function runAgent(task, sessionId) {
     let out = ''
     let err = ''
     let killed = false
-    const timer = setTimeout(() => { killed = true; child.kill('SIGKILL') }, TIMEOUT_MS)
+    const guard = createTimeoutGuard({
+      timeoutMs: TIMEOUT_MS,
+      graceMs: KILL_GRACE_MS,
+      kill: (signal) => { killed = true; child.kill(signal) },
+    })
 
     child.stdout.on('data', (d) => { out += d })
     child.stderr.on('data', (d) => { err = (err + d).slice(-4000) })
     child.on('error', (e) => err += `\nspawn error: ${e.message}`)
 
     child.on('close', (code) => {
-      clearTimeout(timer)
+      guard.disarm()
       const events = out.split('\n').filter(Boolean).flatMap((line) => {
         try { return [JSON.parse(line)] } catch { return [] }
       })

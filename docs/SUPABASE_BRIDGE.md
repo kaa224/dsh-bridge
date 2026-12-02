@@ -58,7 +58,7 @@ PostgreSQL решает это на уровне транзакций: захв�
 | `thread_id` | text | ключ контекста; для `new` заполняется при захвате |
 | `session_mode` | text | `new` или `resume` |
 | `resume_session_id` | text | ожидаемая сессия (заполняется при захвате `resume`) |
-| `timeout_sec` | int | лимит прогона (по умолчанию 900) |
+| `timeout_sec` | int | лимит прогона; `NULL`/`0` = без лимита (по умолчанию `NULL`) |
 | `idempotency_key` | text | уникальный ключ; повторная вставка отклоняется базой |
 | `attempt_count` | int | число захватов |
 | `heartbeat_at` | timestamptz | ставится при захвате и завершении |
@@ -72,7 +72,7 @@ PostgreSQL решает это на уровне транзакций: захв�
 | Функция | Что делает |
 |---|---|
 | `heartbeat(agent_id)` | обновляет `agents.last_heartbeat_at` и статус (`busy`/`online`). Не трогает heartbeat задач |
-| `reap_stale(agent_id, grace_sec)` | переводит зависшие `running` в `needs_review` и освобождает блокировки. Грейс = `max(grace_sec, timeout_sec + 300)` |
+| `reap_stale(agent_id, grace_sec, agent_fresh_sec)` | переводит в `needs_review` только те `running`, у которых устарел heartbeat и задачи, и агента. `grace_sec` — это liveness-порог, а не лимит длительности; живой агент с heartbeat не reap'ится |
 | `claim_task(agent_id)` | атомарный захват: advisory-lock на агента, не более одного `running`, `FOR UPDATE SKIP LOCKED`, порядок `priority, created_at`, `resume` без сессии → `failed` с явной причиной |
 | `acquire_lock(...)` / `release_lock(task_id)` | блокировки по ключу `project|dir|branch|production_target` с TTL |
 | `finish_task(...)` | одна транзакция: результат + статус + сессия + освобождение блокировки + событие |
