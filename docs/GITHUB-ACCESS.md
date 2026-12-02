@@ -38,6 +38,13 @@ ssh -T git@github.com     # Hi kaa224! You've successfully authenticated...
 | Репозитории | создать, форкнуть, переименовать, перенести, удалить |
 | Прочее | collaborators, deploy keys, webhooks, gists, чтение приватных репозиториев |
 
+## Где эти же права действуют
+
+Те же креды и навыки смонтированы read-only в контейнер Bridge
+(`dsh-sheet-bridge`), поэтому задания из очереди Supabase тоже работают с GitHub:
+`git clone/push` по SSH, `gh` и `gh api`. Ограничение — `workspace-write` в
+`/var/lib/sheet-agent/work`. Устройство и проверки: `docs/BRIDGE-ENVIRONMENT.md`.
+
 ## Проверка доступа (2026-12-02)
 
 Проверялось живым циклом на временном приватном репозитории

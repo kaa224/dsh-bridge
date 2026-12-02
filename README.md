@@ -178,22 +178,28 @@ bash и файловые инструменты в `AGENT_WORKDIR`. Кто вл�
 ## Развёртывание
 
 Мост — один файл `bridge.mjs` на Node 24. В текущей инсталляции он запущен контейнером
-с host-network, потому что Caddy ходит на `127.0.0.1:8787`:
+с host-network, потому что Caddy ходит на `127.0.0.1:8787`.
+
+Рантайм агента — образ `dsh-sheet-bridge:unified`: тот же `node:24-bookworm-slim`,
+но с `git`, `ssh`, `gh` и `python3`, чтобы прогон мог работать с GitHub. Секреты
+в образ не запекаются, они монтируются read-only при запуске:
 
 ```sh
 install -d -m 755 /opt/sheet-bridge
 install -d -m 700 /var/lib/sheet-agent/work /var/lib/sheet-agent/home
 install -m 644 bridge.mjs /opt/sheet-bridge/bridge.mjs
 
-docker run -d --name dsh-sheet-bridge \
-  --restart unless-stopped --network host \
-  --env-file /opt/sheet-bridge/bridge.env \
-  -v /opt/sheet-bridge:/opt/sheet-bridge \
-  -v /opt/dsh-0.2.2:/opt/dsh-0.2.2:ro \
-  -v /var/lib/sheet-agent:/var/lib/sheet-agent \
-  -w /opt/sheet-bridge \
-  node:24-bookworm-slim node /opt/sheet-bridge/bridge.mjs
+# 1) образ с инструментами разработчика
+docker build -t dsh-sheet-bridge:unified /opt/sheet-bridge
+
+# 2) контейнер: те же данные + read-only creds и skills хоста
+/opt/sheet-bridge/run-container.sh
 ```
+
+Эквивалент `docker run` (полный список моунтов — в `deploy/bridge/run-container.sh`):
+`/root/.ssh`, `/root/.config/gh`, `/root/.gitconfig`, `/root/.dsh/skills`
+монтируются `:ro` в контейнер. Архитектура, проверки и эксплуатация —
+[`docs/BRIDGE-ENVIRONMENT.md`](docs/BRIDGE-ENVIRONMENT.md).
 
 ### Переменные окружения
 
@@ -342,6 +348,9 @@ ChatGPT ──SQL──► agent_bridge.tasks ──► n8n (15 с) ──► PO
 | `docs/SUPABASE_BRIDGE.md` | архитектура и протокол Supabase-канала |
 | `docs/CHATGPT_AGENT_API.md` | инструкция и SQL для клиента |
 | `docs/GITHUB-ACCESS.md` | как агент работает с GitHub: креды, права, проверки, правила |
+| `docs/BRIDGE-ENVIRONMENT.md` | окружение выполнения Bridge: архитектура, creds, skills, проверки |
+| `deploy/bridge/Dockerfile` | образ `dsh-sheet-bridge:unified` (git, ssh, gh, python3) |
+| `deploy/bridge/run-container.sh` | пересоздание контейнера с read-only creds и skills |
 | `AGENTS.md` | Короткая инструкция для агентов, которые шлют задания |
 | `examples/submit.sh` | Пример на shell (прямой HTTP) |
 | `examples/submit.py` | Пример на Python (прямой HTTP) |

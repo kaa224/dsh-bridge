@@ -132,3 +132,23 @@ n8n раз в минуту читает `A2:F2` и запускает задан
 ```sh
 curl -s https://dsh.6863083.ru/healthz           # {"ok":true,"pending":0}
 ```
+
+---
+
+## D. Окружение исполнителя (bridge)
+
+Задания из разделов A–C выполняются в контейнере `dsh-sheet-bridge` с
+`DSH_HOME=/var/lib/sheet-agent/home` и рабочим каталогом
+`/var/lib/sheet-agent/work`.
+
+Что доступно исполнителю:
+
+- `git`, `ssh`, `gh` (авторизован как `kaa224`) и `python3`;
+- GitHub на чтение и запись: `git clone/push` по SSH, `gh issue/pr/release`, `gh api`;
+- пользовательские skills из `/root/.dsh/skills` — те же, что у DSH Web (например `github`);
+- запись только в `/var/lib/sheet-agent/work` (`workspace-write`, `--approval-policy never`),
+  creds смонтированы read-only.
+
+Практика: результаты складывать в рабочем каталоге, публиковать через `git push`
+или `gh`; секреты не печатать. Подробности — `docs/BRIDGE-ENVIRONMENT.md`.
+
