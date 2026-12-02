@@ -31,6 +31,7 @@ const STARTED_AT = Date.now()
 const MIME = {
   '.html': 'text/html; charset=utf-8',
   '.js': 'text/javascript; charset=utf-8',
+  '.mjs': 'text/javascript; charset=utf-8',
   '.css': 'text/css; charset=utf-8',
   '.svg': 'image/svg+xml',
   '.json': 'application/json; charset=utf-8',
@@ -120,7 +121,7 @@ function serializeProject(row, redact) {
 
 function loadStatic(publicDir) {
   const files = new Map()
-  for (const name of ['index.html', 'app.js', 'styles.css', 'favicon.svg']) {
+  for (const name of ['index.html', 'app.js', 'markdown.mjs', 'styles.css', 'favicon.svg']) {
     const path = join(publicDir, name)
     const body = readFileSync(path)
     files.set(name, {
@@ -349,6 +350,7 @@ export function createMonitorApp({ config, store, auth, sessionReader, redact, l
       let file = null
       if (pathname === '/' || pathname === '/index.html') file = 'index.html'
       else if (pathname === '/app.js') file = 'app.js'
+      else if (pathname === '/markdown.mjs') file = 'markdown.mjs'
       else if (pathname === '/styles.css') file = 'styles.css'
       else if (pathname === '/favicon.svg') file = 'favicon.svg'
       if (file) {

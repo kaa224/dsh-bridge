@@ -52,6 +52,17 @@ async function get(path, { auth = true, method = 'GET', headers = {} } = {}) {
   return { response, text, json }
 }
 
+test('ES module assets used by the page are served', async () => {
+  const mod = await get('/markdown.mjs')
+  assert.equal(mod.response.status, 200)
+  assert.match(mod.response.headers.get('content-type'), /javascript/)
+  assert.match(mod.text, /export/)
+
+  const app = await get('/app.js')
+  assert.equal(app.response.status, 200)
+  assert.match(app.text, /from '\.\/markdown\.mjs'/)
+})
+
 test('healthz is public, API is protected', async () => {
   const health = await get('/healthz', { auth: false })
   assert.equal(health.response.status, 200)
