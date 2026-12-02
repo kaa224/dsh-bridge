@@ -6,3 +6,5 @@ sessions.json
 
 # зависимости не коммитим
 node_modules/
+
+runs/
