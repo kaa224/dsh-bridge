@@ -79,6 +79,25 @@ DSH_HOME=/var/lib/sheet-agent/home) ─────┘          /root/.dsh/skill
 
 Временный репозиторий `kaa224/bridge-access-check` после проверки удалён.
 
+## Монитор Bridge
+
+- Адрес: <https://dsh.6863083.ru/dshBridgeMonitor/>
+- Caddy: `handle_path /dshBridgeMonitor/* → 127.0.0.1:8792`, **без `basic_auth`**;
+  аутентификация в самом приложении отключена (`MONITOR_AUTH_MODE=none`).
+- Доступ открытый, без логина и пароля. Это решение владельца: панель личная,
+  read-only и нужна для быстрого просмотра очереди с любого устройства.
+  Раньше путь закрывался Basic Auth монитора, из-за чего браузер подставлял в API
+  кэшированные креды DSH Web (тот же origin) и UI показывал «нет соединения».
+- БД: роль `agent_bridge_monitor` — только `SELECT` (INSERT/UPDATE/DELETE запрещены),
+  строка подключения хранится на сервере в `/opt/dsh-monitor/monitor.env` (`0600`).
+- Что видно снаружи: задачи, промпты, результаты, статусы, heartbeat. Всё, что
+  попадает в `prompt`/`final_result`, становится публично читаемым — секретам там
+  не место.
+- Вернуть авторизацию: в `/opt/dsh-monitor/monitor.env` выставить
+  `MONITOR_AUTH_MODE=basic`, убрать `MONITOR_ALLOW_INSECURE`, затем
+  `systemctl restart dsh-bridge-monitor`. Логин/хэш (`MONITOR_AUTH_USER`,
+  `MONITOR_AUTH_PASSWORD_SCRYPT`) остались в файле.
+
 ## Эксплуатация
 
 ```bash
