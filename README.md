@@ -335,6 +335,7 @@ ChatGPT ──SQL──► agent_bridge.tasks ──► n8n (15 с) ──► PO
 | `n8n/dsh-supabase-agent-bridge.json` | обезличенный экспорт воркфлоу n8n |
 | `docs/SUPABASE_BRIDGE.md` | архитектура и протокол Supabase-канала |
 | `docs/CHATGPT_AGENT_API.md` | инструкция и SQL для клиента |
+| `docs/GITHUB-ACCESS.md` | как агент работает с GitHub: креды, права, проверки, правила |
 | `AGENTS.md` | Короткая инструкция для агентов, которые шлют задания |
 | `examples/submit.sh` | Пример на shell (прямой HTTP) |
 | `examples/submit.py` | Пример на Python (прямой HTTP) |
